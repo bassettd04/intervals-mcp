@@ -2,10 +2,6 @@
  * For more details on how to configure Wrangler, refer to:
  * https://developers.cloudflare.com/workers/wrangler/configuration/
  */
-/**
- * For more details on how to configure Wrangler, refer to:
- * https://developers.cloudflare.com/workers/wrangler/configuration/
- */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "intervals-mcp",
@@ -13,6 +9,25 @@
 	"compatibility_date": "2026-07-02",
 	"compatibility_flags": [
 		"nodejs_compat"
+	],
+	/**
+	 * Durable Object that holds each MCP session (required by McpAgent).
+	 */
+	"durable_objects": {
+		"bindings": [
+			{
+				"class_name": "MyMCP",
+				"name": "MCP_OBJECT"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"new_sqlite_classes": [
+				"MyMCP"
+			],
+			"tag": "v1"
+		}
 	],
 	"observability": {
 		"enabled": true
