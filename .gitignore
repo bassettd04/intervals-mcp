@@ -174,3 +174,6 @@ dist
 .dev.vars*
 !.dev.vars.example
 !.env.example
+
+# macOS
+.DS_Store
