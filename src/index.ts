@@ -1,10 +1,12 @@
 /**
  * intervals.icu MCP server for Claude (Cloudflare Workers)
  *
- * SAFETY BY DESIGN: this file makes exactly two kinds of request to intervals.icu:
+ * SAFETY BY DESIGN: this file makes exactly three kinds of request to intervals.icu:
  *   - icuGet(): HTTP GET only (reads)
  *   - icuCreateWorkout(): one POST to /athlete/{id}/events (creates a new planned workout)
- * There is no PUT, PATCH or DELETE anywhere, so nothing on intervals.icu can be edited or deleted.
+ *   - icuUpdateWorkout(): one PUT to /athlete/{id}/events/{eventId} (edits a planned workout)
+ * update_workout only edits WORKOUT events dated from yesterday onwards that are not yet matched
+ * to an activity. Completed activities are never written to, and there is no DELETE anywhere.
  *
  * Secrets (set with `npx wrangler secret put <NAME>`):
  *   INTERVALS_API_KEY  - intervals.icu Settings > Developer Settings
@@ -47,6 +49,16 @@ async function icuGet(env: Env, path: string, params: Record<string, string | un
 async function icuCreateWorkout(env: Env, body: Json): Promise<any> {
   const res = await fetch(`${BASE}/athlete/${env.ATHLETE_ID}/events`, {
     method: "POST",
+    headers: headers(env, { "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`intervals.icu ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return res.json();
+}
+
+async function icuUpdateWorkout(env: Env, eventId: string, body: Json): Promise<any> {
+  const res = await fetch(`${BASE}/athlete/${env.ATHLETE_ID}/events/${encodeURIComponent(eventId)}`, {
+    method: "PUT",
     headers: headers(env, { "Content-Type": "application/json" }),
     body: JSON.stringify(body),
   });
@@ -330,7 +342,7 @@ export class MyMCP extends McpAgent {
 
     this.server.tool(
       "create_workout",
-      "Create ONE new planned workout on the intervals.icu calendar (cannot edit or delete anything). " +
+      "Create ONE new planned workout on the intervals.icu calendar (use update_workout to change an existing one). " +
         "It syncs to Garmin, and bike workouts sync to MyWhoosh once within 7 days. " +
         "Always show the athlete the workout and get their OK before calling this.\n" + WORKOUT_SYNTAX,
       {
@@ -363,6 +375,60 @@ export class MyMCP extends McpAgent {
             load: r(ev.icu_training_load, 0),
             parsed_steps: steps,
             warning: steps ? undefined : "intervals.icu parsed no steps: check the workout syntax",
+          });
+        }),
+    );
+
+    this.server.tool(
+      "update_workout",
+      "Edit ONE existing planned workout (get its id from get_planned_workouts). Only planned workouts dated " +
+        "yesterday or later that are not yet matched to a completed activity can be changed; completed " +
+        "activities, races and notes cannot. Only the fields you pass are changed. Passing workout replaces " +
+        "the whole workout text (and notes). Always show the athlete the change and get their OK before calling this.\n" +
+        WORKOUT_SYNTAX,
+      {
+        event_id: z.string().regex(/^\d+$/, "Use the numeric id from get_planned_workouts"),
+        date: DATE.optional().describe("Move the workout to this day, YYYY-MM-DD"),
+        name: z.string().min(1).max(80).optional(),
+        workout: z.string().min(5).max(4000).optional().describe("New workout text in intervals.icu syntax"),
+        notes: z.string().max(1000).optional().describe("Coaching notes shown above the steps (only with workout)"),
+      },
+      async ({ event_id, date, name, workout, notes }) =>
+        run(async () => {
+          if (date === undefined && name === undefined && workout === undefined)
+            throw new Error("Nothing to change: pass date, name and/or workout");
+          if (notes !== undefined && workout === undefined)
+            throw new Error("notes can only be changed together with workout");
+
+          const current: Json = await icuGet(env, `${A()}/events/${event_id}`);
+          const currentDate = String(current.start_date_local ?? "").slice(0, 10);
+          if (current.category !== "WORKOUT") throw new Error(`Event is a ${current.category}, not a planned workout`);
+          if (current.paired_activity_id) throw new Error("Workout is already matched to a completed activity");
+          if (currentDate < dateOffset(-1)) throw new Error("Workout is in the past");
+          if (date !== undefined) {
+            if (date < dateOffset(-1)) throw new Error("New date is in the past");
+            if (date > dateOffset(180)) throw new Error("New date is more than 180 days ahead");
+          }
+
+          const ev: Json = await icuUpdateWorkout(env, event_id, clean({
+            start_date_local: date ? `${date}T00:00:00` : undefined,
+            name,
+            description: workout
+              ? [notes, workout.trim(), "(edited via Claude)"].filter(Boolean).join("\n\n")
+              : undefined,
+          }));
+          const steps = ev.workout_doc?.steps?.length;
+          return clean({
+            updated: true,
+            id: ev.id,
+            date: String(ev.start_date_local ?? "").slice(0, 10),
+            previous_date: date && date !== currentDate ? currentDate : undefined,
+            sport: ev.type,
+            name: ev.name,
+            duration_min: r(ev.moving_time / 60, 0),
+            load: r(ev.icu_training_load, 0),
+            parsed_steps: steps,
+            warning: workout && !steps ? "intervals.icu parsed no steps: check the workout syntax" : undefined,
           });
         }),
     );
