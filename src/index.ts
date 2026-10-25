@@ -147,6 +147,10 @@ Bike targets: % of FTP (e.g. "- 8m 95%" or "- 8m 90-95%"), optional cadence "90r
   Avoid "ramp" steps on bike sessions: MyWhoosh does not handle them reliably.
 Run targets: pace ("- 1km 4:10/km Pace"), zones ("- 20m Z2 Pace") or HR ("- 20m 70-75% LTHR").
 Swim targets: "- 400mtr 1:55/100m Pace" or "- 4x100mtr" style with rests as separate steps.
+Elliptical: time-based steps with HR targets ("- 20m 70-75% LTHR" or "- 20m Z2 HR"); there is no power or pace.
+Strength (WeightTraining): list exercises, sets, reps and loads in notes. Steps are optional: if used,
+  make each set a timed step with the exercise as text ("- 45s Goblet squat 10 reps") and rests as
+  separate timed steps ("- 90s Rest"). Do not add % or pace targets.
 Example (bike):
 Warmup
 - 10m 50-65%
@@ -347,7 +351,8 @@ export class MyMCP extends McpAgent {
         "Always show the athlete the workout and get their OK before calling this.\n" + WORKOUT_SYNTAX,
       {
         date: DATE.describe("Day of the workout, YYYY-MM-DD"),
-        sport: z.enum(["Ride", "Run", "Swim"]).describe("Use Ride for indoor (MyWhoosh) and outdoor bike sessions"),
+        sport: z.enum(["Ride", "Run", "Swim", "Elliptical", "WeightTraining"])
+          .describe("Use Ride for indoor (MyWhoosh) and outdoor bike sessions, WeightTraining for strength"),
         name: z.string().min(1).max(80),
         workout: z.string().min(5).max(4000).describe("Workout text in intervals.icu syntax"),
         notes: z.string().max(1000).optional().describe("Optional coaching notes shown above the steps"),
@@ -374,7 +379,7 @@ export class MyMCP extends McpAgent {
             duration_min: r(ev.moving_time / 60, 0),
             load: r(ev.icu_training_load, 0),
             parsed_steps: steps,
-            warning: steps ? undefined : "intervals.icu parsed no steps: check the workout syntax",
+            warning: steps || sport === "WeightTraining" ? undefined : "intervals.icu parsed no steps: check the workout syntax",
           });
         }),
     );
@@ -428,7 +433,9 @@ export class MyMCP extends McpAgent {
             duration_min: r(ev.moving_time / 60, 0),
             load: r(ev.icu_training_load, 0),
             parsed_steps: steps,
-            warning: workout && !steps ? "intervals.icu parsed no steps: check the workout syntax" : undefined,
+            warning: workout && !steps && ev.type !== "WeightTraining"
+              ? "intervals.icu parsed no steps: check the workout syntax"
+              : undefined,
           });
         }),
     );
