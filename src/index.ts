@@ -163,7 +163,7 @@ Cooldown
 Call get_athlete_settings first if you need FTP, LTHR or threshold pace.`;
 
 export class MyMCP extends McpAgent {
-  server = new McpServer({ name: "intervals-icu", version: "1.0.0" });
+  server = new McpServer({ name: "intervals-icu", version: "1.3.0" });
 
   async init() {
     const env = (this as any).env as Env;
