@@ -147,8 +147,9 @@ Bike targets: % of FTP (e.g. "- 8m 95%" or "- 8m 90-95%"), optional cadence "90r
   Avoid "ramp" steps on bike sessions: MyWhoosh does not handle them reliably.
 Run targets: pace ("- 1km 4:10/km Pace"), zones ("- 20m Z2 Pace") or HR ("- 20m 70-75% LTHR").
 Swim targets: "- 400mtr 1:55/100m Pace" or "- 4x100mtr" style with rests as separate steps.
-Elliptical: time-based steps with HR targets ("- 20m 70-75% LTHR" or "- 20m Z2 HR"); there is no power or pace.
-Strength (WeightTraining): list exercises, sets, reps and loads in notes. Steps are optional: if used,
+Other ("Other Training": elliptical, rowing, cross-training): time-based steps with HR targets
+  ("- 20m 70-75% LTHR" or "- 20m Z2 HR"); there is no power or pace. Say the machine in the name.
+Strength (WeightTraining, "Weight Training"): list exercises, sets, reps and loads in notes. Steps are optional: if used,
   make each set a timed step with the exercise as text ("- 45s Goblet squat 10 reps") and rests as
   separate timed steps ("- 90s Rest"). Do not add % or pace targets.
 Example (bike):
@@ -351,8 +352,8 @@ export class MyMCP extends McpAgent {
         "Always show the athlete the workout and get their OK before calling this.\n" + WORKOUT_SYNTAX,
       {
         date: DATE.describe("Day of the workout, YYYY-MM-DD"),
-        sport: z.enum(["Ride", "Run", "Swim", "Elliptical", "WeightTraining"])
-          .describe("Use Ride for indoor (MyWhoosh) and outdoor bike sessions, WeightTraining for strength"),
+        sport: z.enum(["Ride", "Run", "Swim", "WeightTraining", "Other"])
+          .describe("Ride for indoor (MyWhoosh) and outdoor bike, WeightTraining for strength, Other for elliptical and other cardio"),
         name: z.string().min(1).max(80),
         workout: z.string().min(5).max(4000).describe("Workout text in intervals.icu syntax"),
         notes: z.string().max(1000).optional().describe("Optional coaching notes shown above the steps"),
