@@ -565,7 +565,7 @@ export class MyMCP extends McpAgent {
     this.server.tool(
       "update_wellness",
       "Log how the athlete feels on one day: soreness, fatigue, stress, mood, motivation, injury, weight and a comment " +
-        "(e.g. \"left Achilles 3/10 after run\"). Only the fields passed are changed. Comments are added to the " +
+        "(e.g. \"legs heavy after intervals\"). Only the fields passed are changed. Comments are added to the " +
         "existing ones with a timestamp, never overwritten. Returns the updated day. " + WELLNESS_SCALES,
       {
         date: DATE.optional().describe("YYYY-MM-DD, default today in Europe/London"),
