@@ -9,6 +9,8 @@
     "lint:fix": "oxlint --fix",
     "start": "wrangler dev",
     "cf-typegen": "wrangler types",
+    "test": "node --test --test-force-exit --test-timeout=30000 test/*.test.mjs",
+    "test:live": "node scripts/test-live.mjs",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
